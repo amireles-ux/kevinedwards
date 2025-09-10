@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Math Quick‑Draw</title>
+  <meta name="description" content="A fast, simple, single‑file math game. Practice addition, subtraction, multiplication, and division with a timer, streaks, and highscores." />
+  <style>
+    :root{
+      --bg: #0b1220;
+      --panel: #111a2b;
+      --accent: #6ee7ff;
+      --accent-2:#8b5cf6;
+      --text: #e8f1ff;
+      --muted:#9fb3d1;
+      --danger:#ff6b6b;
+      --ok:#22c55e;
+      --shadow: 0 12px 40px rgba(0,0,0,.35);
+      --radius: 18px;
+    }
+    *{box-sizing: border-box}
+    html,body{height:100%}
+    body{
+      margin:0; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, 'Helvetica Neue', Arial, 'Noto Sans', 'Apple Color Emoji', 'Segoe UI Emoji';
+      color:var(--text); background: radial-gradient(1200px 700px at 15% 10%, #0f1830, #0b1220 60%);
+      display:grid; place-items:center; padding:24px;
+    }
+    .app{
+      width: min(980px, 96vw);
+      background: linear-gradient(180deg, rgba(255,255,255,.02), rgba(255,255,255,.00)), var(--panel);
+      border: 1px solid rgba(255,255,255,.08);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow:hidden;
+    }
+    header{
+      padding: 18px 22px; display:flex; align-items:center; gap:12px; justify-content:space-between; border-bottom:1px solid rgba(255,255,255,.06);
+      background: linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,.00));
+    }
+    .brand{display:flex; align-items:center; gap:12px}
+    .logo{
+      width: 38px; height: 38px; border-radius:12px; background: conic-gradient(from 220deg at 50% 50%, var(--accent), var(--accent-2));
+      box-shadow: inset 0 0 12px rgba(255,255,255,.25), 0 6px 20px rgba(72, 133, 255,.35);
+    }
+    h1{font-size: clamp(18px, 2.4vw, 24px); margin:0; letter-spacing:.3px}
+    .subtitle{color:var(--muted); font-size:13px}
+
+    .wrap{display:grid; grid-template-columns: 1fr 330px; gap: 18px; padding: 20px;}
+    @media (max-width: 860px){ .wrap{grid-template-columns: 1fr} }
+
+    .panel{
+      background: rgba(255,255,255,.02);
+      border: 1px solid rgba(255,255,255,.06);
+      border-radius: calc(var(--radius) - 6px);
+      padding: 18px;
+    }
+
+    .big{ font-size: clamp(26px, 6vw, 44px); font-weight:700; letter-spacing:.6px }
+    .muted{ color: var(--muted) }
+
+    .problem{
+      display:flex; align-items:center; justify-content:center; gap: 14px; min-height: 120px;
+      user-select:none;
+    }
+    .problem .card{
+      background: #0e1729; border:1px solid rgba(255,255,255,.08); border-radius:16px; padding: 16px 22px; min-width:110px; text-align:center;
+    }
+    .op{ color: var(--accent) }
+
+    .answer{
+      display:flex; gap: 10px; align-items:center; justify-content:center; margin-top: 8px;
+    }
+    input[type="text"]{
+      width:min(320px, 70%); padding: 14px 16px; font-size: 22px; color: var(--text); background: #0b1426;
+      border: 1px solid rgba(255,255,255,.1); border-radius: 12px; outline:none;
+    }
+    input[type="text"]:focus{ border-color: var(--accent) }
+
+    .controls{ display:flex; flex-wrap: wrap; gap: 10px; align-items:center; justify-content:center; margin-top: 10px }
+    .btn{
+      appearance:none; border:none; cursor:pointer; font-weight:600; color:#071018; background: var(--accent);
+      padding: 10px 14px; border-radius: 12px; transition: transform .04s ease, box-shadow .2s ease; box-shadow: 0 6px 16px rgba(110,231,255,.25);
+    }
+    .btn.secondary{ background: #1f2a44; color: var(--text); box-shadow:none; border:1px solid rgba(255,255,255,.08) }
+    .btn.ghost{ background: transparent; color: var(--text); border:1px dashed rgba(255,255,255,.18) }
+    .btn:active{ transform: translateY(1px) }
+
+    .bar{ height: 10px; background:#0e1729; border-radius: 999px; position:relative; overflow:hidden; border:1px solid rgba(255,255,255,.08); }
+    .fill{ position:absolute; left:0; top:0; bottom:0; width:0%; background: linear-gradient(90deg, var(--accent), var(--accent-2)); transition: width .2s linear }
+
+    .stats{ display:grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 12px }
+    .stat{ background:#0e1729; border:1px solid rgba(255,255,255,.08); border-radius:12px; padding:12px; text-align:center }
+    .stat .label{ font-size:12px; color:var(--muted) }
+    .stat .value{ font-size:22px; font-weight:700 }
+    @media (max-width: 540px){ .stats{ grid-template-columns: repeat(2, 1fr) } }
+
+    .options{ display:grid; gap:12px }
+    fieldset{ border:1px solid rgba(255,255,255,.08); border-radius:12px; }
+    legend{ color:var(--muted); font-size:12px; padding:0 8px }
+    .grid{ display:grid; grid-template-columns: repeat(2, 1fr); gap:10px; padding:12px }
+    .row{ display:flex; align-items:center; justify-content:space-between; gap:10px }
+    label{ font-size:14px }
+    select, input[type="number"], input[type="range"]{
+      width: 120px; padding: 8px 10px; background:#0b1426; color: var(--text); border:1px solid rgba(255,255,255,.1); border-radius:10px;
+    }
+    input[type="checkbox"]{ transform: scale(1.2) }
+
+    .toast{ position:fixed; inset:auto 14px 14px auto; background:#0e1729; border:1px solid rgba(255,255,255,.12); padding:10px 12px; border-radius:10px; font-size:14px; opacity:0; transform: translateY(10px); transition: all .2s ease }
+    .toast.show{ opacity:1; transform: translateY(0) }
+  </style>
+</head>
+<body>
+  <div class="app" role="application" aria-label="Math Quick-Draw Game">
+    <header>
+      <div class="brand">
+        <div class="logo" aria-hidden="true"></div>
+        <div>
+          <h1>Math Quick‑Draw</h1>
+          <div class="subtitle">Answer as many as you can before the clock runs out.</div>
+        </div>
+      </div>
+      <button class="btn ghost" id="resetBtn" aria-label="Reset game">Reset</button>
+    </header>
+
+    <div class="wrap">
+      <!-- Game Column -->
+      <section class="panel" aria-labelledby="gameTitle">
+        <h2 id="gameTitle" class="muted" style="margin:0 0 10px">Game</h2>
+
+        <div class="bar" aria-label="Timer" title="Timer">
+          <div id="timeFill" class="fill" style="width:0%"></div>
+        </div>
+
+        <div class="stats" aria-live="polite">
+          <div class="stat"><div class="label">Score</div><div class="value" id="score">0</div></div>
+          <div class="stat"><div class="label">Streak</div><div class="value" id="streak">0</div></div>
+          <div class="stat"><div class="label">Best</div><div class="value" id="best">0</div></div>
+          <div class="stat"><div class="label">Time</div><div class="value" id="timeLeft">0s</div></div>
+        </div>
+
+        <div class="problem" aria-live="assertive" aria-atomic="true">
+          <div class="card big" id="left">0</div>
+          <div class="card big op" id="op">+</div>
+          <div class="card big" id="right">0</div>
+          <div class="card big">=</div>
+          <div class="card big" id="qmark">?</div>
+        </div>
+
+        <div class="answer">
+          <input id="answer" type="text" inputmode="numeric" autocomplete="off" placeholder="Type your answer" aria-label="Your answer" />
+          <button class="btn" id="submitBtn" aria-label="Submit answer">Submit</button>
+        </div>
+
+        <div class="controls">
+          <button class="btn secondary" id="startBtn">Start</button>
+          <button class="btn secondary" id="skipBtn" title="Skip this problem (no penalty)">Skip</button>
+          <button class="btn secondary" id="pauseBtn">Pause</button>
+        </div>
+      </section>
+
+      <!-- Options Column -->
+      <aside class="panel" aria-labelledby="optionsTitle">
+        <h2 id="optionsTitle" class="muted" style="margin:0 0 10px">Options</h2>
+        <div class="options">
+          <fieldset>
+            <legend>Operations</legend>
+            <div class="grid">
+              <label><input type="checkbox" id="add" checked> Addition (+)</label>
+              <label><input type="checkbox" id="sub" checked> Subtraction (−)</label>
+              <label><input type="checkbox" id="mul" checked> Multiplication (×)</label>
+              <label><input type="checkbox" id="div" checked> Division (÷)</label>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>Difficulty</legend>
+            <div class="grid">
+              <div class="row"><label for="rangeA">Min Number</label><input id="minVal" type="number" value="0" min="0" max="999"></div>
+              <div class="row"><label for="rangeB">Max Number</label><input id="maxVal" type="number" value="12" min="1" max="999"></div>
+              <div class="row"><label>Time Limit</label>
+                <select id="timeLimit">
+                  <option value="30">30 seconds</option>
+                  <option value="60" selected>60 seconds</option>
+                  <option value="90">90 seconds</option>
+                </select>
+              </div>
+              <div class="row"><label>Answer Mode</label>
+                <select id="mode">
+                  <option value="instant">Instant check</option>
+                  <option value="submit" selected>Press submit</option>
+                </select>
+              </div>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>Sound & Hints</legend>
+            <div class="grid">
+              <label><input id="ding" type="checkbox" checked> Ding on correct</label>
+              <label><input id="showHints" type="checkbox"> Show hints for wrong answers</label>
+            </div>
+          </fieldset>
+          <button class="btn" id="saveOpts">Save Options</button>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <audio id="dingSound" preload="auto">
+    <source src="data:audio/wav;base64,UklGRlIAAABXQVZFZm10IBAAAAABAAEAESsAACJWAAACABYAAAEsAAACABYAAAAAAABsb2wAAABJSUmZmZmZ" type="audio/wav">
+  </audio>
+
+  <script>
+    // Utility helpers
+    const $ = (s, root=document) => root.querySelector(s);
+    const on = (el, ev, fn) => el.addEventListener(ev, fn);
+    const rand = (a,b) => Math.floor(Math.random()*(b-a+1))+a;
+
+    // State
+    const state = {
+      running:false,
+      paused:false,
+      score:0,
+      streak:0,
+      timeLeft:60,
+      totalTime:60,
+      a:0,b:0,op:'+',
+      opts: {
+        add:true, sub:true, mul:true, div:true,
+        min:0, max:12,
+        time:60,
+        mode:'submit',
+        ding:true, hints:false
+      }
+    };
+
+    // Elements
+    const left = $('#left');
+    const right = $('#right');
+    const op = $('#op');
+    const qmark = $('#qmark');
+    const ans = $('#answer');
+    const scoreEl = $('#score');
+    const streakEl = $('#streak');
+    const bestEl = $('#best');
+    const timeLeftEl = $('#timeLeft');
+    const timeFill = $('#timeFill');
+    const toast = $('#toast');
+
+    const startBtn = $('#startBtn');
+    const submitBtn = $('#submitBtn');
+    const skipBtn = $('#skipBtn');
+    const resetBtn = $('#resetBtn');
+    const pauseBtn = $('#pauseBtn');
+
+    // Options elements
+    const add = $('#add');
+    const sub = $('#sub');
+    const mul = $('#mul');
+    const div = $('#div');
+    const minVal = $('#minVal');
+    const maxVal = $('#maxVal');
+    const timeLimit = $('#timeLimit');
+    const mode = $('#mode');
+    const ding = $('#ding');
+    const showHints = $('#showHints');
+    const saveOpts = $('#saveOpts');
+
+    // Load saved
+    const saved = JSON.parse(localStorage.getItem('mq_opts')||'null');
+    if(saved){ Object.assign(state.opts, saved); applyOptsToUI(); }
+    bestEl.textContent = localStorage.getItem('mq_best') || '0';
+
+    function applyOptsToUI(){
+      add.checked = state.opts.add; sub.checked = state.opts.sub; mul.checked = state.opts.mul; div.checked = state.opts.div;
+      minVal.value = state.opts.min; maxVal.value = state.opts.max;
+      timeLimit.value = state.opts.time; mode.value = state.opts.mode;
+      ding.checked = state.opts.ding; showHints.checked = state.opts.hints;
+    }
+
+    function saveOptions(){
+      state.opts = {
+        add:add.checked, sub:sub.checked, mul:mul.checked, div:div.checked,
+        min: +minVal.value || 0,
+        max: Math.max(+maxVal.value || 10, (+minVal.value||0)+1),
+        time: +timeLimit.value,
+        mode: mode.value,
+        ding: ding.checked,
+        hints: showHints.checked
+      };
+      localStorage.setItem('mq_opts', JSON.stringify(state.opts));
+      showToast('Options saved');
+      if(!state.running){ updateTimer(state.opts.time); }
+    }
+
+    on(saveOpts,'click', saveOptions);
+
+    // Game logic
+    function genProblem(){
+      // collect enabled ops
+      const ops = [];
+      if(state.opts.add) ops.push('+');
+      if(state.opts.sub) ops.push('−');
+      if(state.opts.mul) ops.push('×');
+      if(state.opts.div) ops.push('÷');
+      if(!ops.length){ ops.push('+'); }
+
+      const opPick = ops[rand(0,ops.length-1)];
+      state.op = opPick;
+
+      let a = rand(state.opts.min, state.opts.max);
+      let b = rand(state.opts.min, state.opts.max);
+
+      if(opPick==='−'){
+        if(a<b){ [a,b]=[b,a]; } // keep it non-negative
+      }
+      if(opPick==='÷'){
+        // make divisible: choose product then create division
+        b = Math.max(1, rand(Math.max(1,state.opts.min), Math.max(1,state.opts.max)));
+        a = b * rand(Math.max(1,state.opts.min), Math.max(1,state.opts.max));
+      }
+
+      state.a=a; state.b=b;
+      left.textContent = a; right.textContent = b; op.textContent = opPick;
+      qmark.textContent = '?';
+      ans.value=''; ans.focus();
+    }
+
+    function correctAnswer(){
+      switch(state.op){
+        case '+': return state.a + state.b;
+        case '−': return state.a - state.b;
+        case '×': return state.a * state.b;
+        case '÷': return state.a / state.b;
+      }
+    }
+
+    function check(){
+      const expected = correctAnswer();
+      const given = parseFloat(ans.value.trim());
+      if(Number.isNaN(given)) return;
+
+      const ok = Math.abs(given - expected) < 1e-9; // integer math but safe
+      if(ok){
+        state.score++; state.streak++;
+        if(state.opts.ding){ $('#dingSound').currentTime=0; $('#dingSound').play().catch(()=>{}); }
+        flash('#22c55e');
+        genProblem();
+        renderStats();
+      } else {
+        state.streak=0; flash('#ff6b6b');
+        if(state.opts.hints){ showToast(`Hint: ${state.a} ${state.op} ${state.b} = ${expected}`); }
+      }
+    }
+
+    function flash(color){
+      qmark.style.background = color; qmark.style.color = '#06101a';
+      setTimeout(()=>{ qmark.style.background=''; qmark.style.color=''; }, 140);
+    }
+
+    let tickId=null;
+    function start(){
+      saveOptions();
+      if(state.running){ return }
+      state.running=true; state.paused=false; state.score=0; state.streak=0;
+      state.totalTime = state.opts.time; updateTimer(state.totalTime);
+      genProblem(); renderStats();
+      tickId = setInterval(()=>{
+        if(!state.paused){ updateTimer(state.timeLeft-1); }
+      }, 1000);
+    }
+
+    function updateTimer(t){
+      state.timeLeft = Math.max(0, t);
+      timeLeftEl.textContent = state.timeLeft + 's';
+      const pct = 100*(1 - (state.totalTime - state.timeLeft)/state.totalTime);
+      timeFill.style.width = pct + '%';
+      if(state.timeLeft===0){ end(); }
+    }
+
+    function end(){
+      clearInterval(tickId); tickId=null; state.running=false; state.paused=false;
+      const best = Math.max(+(localStorage.getItem('mq_best')||0), state.score);
+      localStorage.setItem('mq_best', best);
+      bestEl.textContent = String(best);
+      showToast(`Time! You scored ${state.score}.`);
+    }
+
+    function reset(){
+      clearInterval(tickId); tickId=null; state.running=false; state.paused=false;
+      state.score=0; state.streak=0; renderStats(); updateTimer(state.opts.time); ans.value='';
+      left.textContent='0'; right.textContent='0'; op.textContent='+'; qmark.textContent='?';
+    }
+
+    function pause(){
+      if(!state.running) return;
+      state.paused = !state.paused;
+      pauseBtn.textContent = state.paused ? 'Resume' : 'Pause';
+      showToast(state.paused ? 'Paused' : 'Resumed');
+      if(!state.paused){ ans.focus(); }
+    }
+
+    function renderStats(){
+      scoreEl.textContent = state.score; streakEl.textContent = state.streak;
+    }
+
+    function showToast(msg){
+      toast.textContent = msg; toast.classList.add('show');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(()=> toast.classList.remove('show'), 1600);
+    }
+
+    // Events
+    on(startBtn,'click', start);
+    on(submitBtn,'click', ()=>{ if(!state.running) start(); if(state.opts.mode==='submit') check(); });
+    on(skipBtn,'click', ()=>{ if(state.running && !state.paused){ genProblem(); }});
+    on(resetBtn,'click', reset);
+    on(pauseBtn,'click', pause);
+
+    on(ans,'keydown', (e)=>{
+      if(e.key==='Enter'){
+        if(!state.running){ start(); return }
+        if(state.opts.mode==='submit') check();
+      } else if(state.opts.mode==='instant'){
+        // debounce a bit
+        clearTimeout(ans._deb);
+        ans._deb = setTimeout(check, 120);
+      }
+    });
+
+    // Initialize
+    updateTimer(state.opts.time);
+    applyOptsToUI();
+  </script>
+</body>
+</html>
